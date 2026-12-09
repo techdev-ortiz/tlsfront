@@ -31,7 +31,7 @@ type report struct {
 
 func main() {
 	dialAddr := flag.String("dial", "", "IP:puerto del servidor (obligatorio), por ejemplo 185.93.69.221:4443")
-	sni := flag.String("sni", "cubaeduca.cu", "SNI del ClientHello; vacío para no enviar SNI")
+	sni := flag.String("sni", "cubaeduca.cu", "SNI del ClientHello; \"\" para no enviar SNI")
 	alpn := flag.String("alpn", "", "ALPN a ofrecer: h2, http/1.1, h2,http/1.1 o vacío")
 	tls12 := flag.Bool("tls12", false, "forzar TLS 1.2")
 	insecure := flag.Bool("insecure", true, "no validar el certificado del servidor")
