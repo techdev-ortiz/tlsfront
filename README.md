@@ -18,7 +18,7 @@ Estado: **Fase 1 implementada** (`dfserver`, `dfclient`). **Fase 2 solo diseño*
 | Binario | Plataformas | Qué hace |
 |---|---|---|
 | `dfserver` | linux/amd64, linux/arm64 | Escucha TLS en `-listen` (defecto `:4443`). Genera un certificado autofirmado al arrancar si no usas `-cert`/`-key`. Imprime por conexión: IP de origen, SNI, ALPN y versión TLS. |
-| `dfclient` | linux/arm64, linux/armv7, linux/amd64, windows/amd64 | Abre TLS con `-sni` (defecto `cubaeduca.cu`), sin validar el certificado. Hace 10 pings (min/medio/max) y luego pide 10 MB durante 10 s midiendo velocidad. |
+| `dfclient` | linux/arm64, linux/armv7, linux/amd64, windows/amd64 | Abre TLS con `-sni` (defecto `cubaeduca.cu`), sin validar el certificado. Hace 10 pings (min/medio/max) y luego pide 10 MB durante 40 s midiendo velocidad. Con `-conns N` repite la prueba en N conexiones a la vez. |
 
 Protocolo interno (1 byte de tipo + 4 bytes de longitud big-endian + cuerpo):
 
@@ -47,17 +47,21 @@ GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o dfclient ./cmd/df
 
 ## 3. Binarios publicados y SHA-256
 
-Versión **v0.1.0**. Espejo público: <https://tlsfront-mirror-0z6gix-preview.freebuff.site/>
+Versión **v0.2.0**. Espejo público: <https://tlsfront-mirror-0z6gix-preview.freebuff.site/>
 Código fuente: <https://github.com/techdev-ortiz/tlsfront>
+
+Cambios de v0.2.0: cada fase tiene su propia fecha límite (antes una sola fecha de
+10 s cortaba la transferencia y se veía como `i/o timeout`). Nuevos flags `-handshake`,
+`-idle` y `-conns`. El protocolo no cambió: v0.2.0 habla con v0.1.0 en ambos sentidos.
 
 | Archivo | URL (espejo) | SHA-256 |
 |---|---|---|
-| `dfserver-linux-amd64` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfserver-linux-amd64> | `f54ef7c851e6cd7d0d43b83d5b748019fc45d5bf125460388fb7f13122faf99a` |
-| `dfserver-linux-arm64` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfserver-linux-arm64> | `33b49d9d3cf0a4f15a6a367af963c7bc7bec8b88f825f7985a380e0042ee07d3` |
-| `dfclient-linux-arm64` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfclient-linux-arm64> | `07b7235f64b6e7f0eb1254acb3d0af1632029129b1b3840de32fa2ac86d7b3b5` |
-| `dfclient-linux-armv7` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfclient-linux-armv7> | `ceb92fa034839bafc75e1269727efac4d9916866b3ac688416b1a10b7a23fcef` |
-| `dfclient-linux-amd64` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfclient-linux-amd64> | `770191b8953b4fc1c9f3024ed73140a58fc2582252cc7e1b460fa41daf483b4f` |
-| `dfclient-windows-amd64.exe` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfclient-windows-amd64.exe> | `a5061dc158cbf96186c7c33674edf93b179fbc939045fced9574ad7c12b0987b` |
+| `dfserver-linux-amd64` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfserver-linux-amd64> | `647a47d2d5475cd8801e8e23a4cf9fc8dc9d67d3b39aa5b7e20d8f7c253de838` |
+| `dfserver-linux-arm64` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfserver-linux-arm64> | `270e15ecbaff77f315110001bf0acd4e92d9a86a4dd34e512c14bc5df5ebd1c9` |
+| `dfclient-linux-arm64` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfclient-linux-arm64> | `5130f4bcec93cb2f3497e94858ba9c4b1567a3e1e8270be179838c78aea28c54` |
+| `dfclient-linux-armv7` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfclient-linux-armv7> | `1692b353fbed9f721b899eb762158b381be69d5026d782db4d225d71808b6c5e` |
+| `dfclient-linux-amd64` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfclient-linux-amd64> | `0c6291bac178f4e0c563f0baf77ea7b333756d63aa1ee9113ffc62e44d849ba1` |
+| `dfclient-windows-amd64.exe` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfclient-windows-amd64.exe> | `6211127f426504d24283190c910f6a2dd2a3cb338ed941ae7c96375a268145c1` |
 | `SHA256SUMS` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/SHA256SUMS> | — |
 | `README.md` | <https://tlsfront-mirror-0z6gix-preview.freebuff.site/README.md> | — |
 
@@ -116,16 +120,18 @@ pkg install -y curl coreutils
 cd ~
 curl -fL -o dfclient https://tlsfront-mirror-0z6gix-preview.freebuff.site/dfclient-linux-arm64
 chmod +x dfclient
-sha256sum dfclient      # debe dar 07b7235f64b6e7f0eb1254acb3d0af1632029129b1b3840de32fa2ac86d7b3b5
+sha256sum dfclient      # debe dar 5130f4bcec93cb2f3497e94858ba9c4b1567a3e1e8270be179838c78aea28c54
 ```
 
 **Antes de conectar:** apaga el WiFi (datos móviles encendidos) y anota el saldo
 de megas (app Mi Cuba o el USSD que uses). Sin ese dato la prueba no vale.
 
-Primera prueba (SNI por defecto, sin ALPN):
+Primera prueba (SNI por defecto, sin ALPN). El servidor nuevo no hace falta para
+esta prueba: v0.2.0 habla con el `dfserver` v0.1.0 que ya tienes:
 
 ```bash
 ./dfclient -dial 185.93.69.221:4443
+./dfclient -dial 185.93.69.221:4443 -conns 3   # ¿línea o una sola conexión?
 ```
 
 Prueba de control y variantes:
@@ -148,11 +154,27 @@ Opciones de `dfclient`:
 | `-tls12` | `false` | fuerza TLS 1.2 |
 | `-insecure` | `true` | no valida el certificado (pon `-insecure=false` para validarlo) |
 | `-host` | vacío | Host a anunciar (prueba de domain fronting) |
-| `-timeout` | `10s` | máximo por operación |
-| `-pings` | `10` | número de pings |
+| `-timeout` | `10s` | máximo del dial y de cada ping |
+| `-handshake` | `15s` | máximo del handshake TLS |
+| `-pings` | `10` | número de pings por conexión |
 | `-bytes` | `10485760` | bytes de relleno de la prueba de velocidad |
-| `-dur` | `10s` | duración máxima de la prueba de velocidad |
+| `-dur` | `40s` | duración total de la prueba de velocidad |
+| `-idle` | `8s` | corta la prueba si no llega ni un byte en ese tiempo |
+| `-conns` | `1` | conexiones TLS en paralelo que suman bytes |
 | `-json` | `false` | resumen en JSON para pegar |
+
+El resultado de `len` trae `stop` con el motivo de parada:
+
+| `stop` | Significado | ¿Error? |
+|---|---|---|
+| `complete` | llegaron todos los bytes pedidos | no |
+| `dur` | se acabó `-dur`; la línea iba lenta | no, es el reloj del cliente |
+| `idle` | `-idle` segundos sin un solo byte | sí, la línea se paró |
+| `error` | fallo real de red (incluye `i/o timeout` a mitad) | sí |
+
+Con `-conns 3` verás una línea `total`. Si el total sube pero cada conexión
+sigue lenta, el límite es de la línea. Si el total es igual que con una conexión,
+el servidor o el operador limita por flujo.
 
 Cómo leer el resultado:
 
@@ -177,79 +199,3 @@ Copia esta tabla y rellena una fila por prueba. Una prueba = un comando completo
 | 4 | | `cubaeduca.cu` | `h2` | 1.2 | — | / / | | → | sí / no / igual | |
 | 5 | | `cubaeduca.cu` | `h2` | 1.3 | `otro.dominio` | / / | | → | sí / no / igual | |
 
-Reglas para que la tabla sirva:
-
-1. Anota el saldo inmediatamente antes e inmediatamente después de cada prueba.
-2. Espera 1–2 minutos tras cerrar la conexión: el operador puede facturar con retraso.
-3. No mezcles WiFi con datos móviles.
-4. Repite cada fila 3 veces y quédate con la mediana.
-5. Guarda el JSON (`-json | tee pruebaN.json`): tiene el detalle exacto.
-
-## 7. Fase 2 — Domain fronting (solo diseño, sin implementar)
-
-Idea: el ClientHello lleva el SNI de un dominio del CDN (permitido por el
-operador); dentro del TLS, la petición HTTP lleva `Host`/`:authority` de nuestro
-propio dominio. El CDN termina el TLS y enruta por Host, así que el operador solo
-ve el nombre del CDN.
-
-### Qué se necesita
-
-1. **Un CDN que enrute por Host y no por SNI**, y que acepte un Host que no esté
-   en su configuración. Es la condición que casi nunca se cumple.
-2. **Nuestro dominio detrás de ese CDN**, con certificado válido para nuestro
-   dominio emitido por el CDN, y un origen (nuestro VPS) configurado.
-3. **Que el CDN hable HTTP/2 (o WebSocket) hasta el origen** y permita cuerpos
-   bidireccionales y conexiones largas. Sin eso no hay túnel, solo peticiones.
-4. **Un servidor que hable HTTP/2 o WebSocket**: el protocolo binario de la Fase 1
-   no pasa por un CDN. Habría que envolver los mismos frames dentro de un stream
-   HTTP/2 o de un WebSocket (Fase 3, no implementada).
-5. **Que el operador zero-ratee la IP del CDN** y no la IP de `cubaeduca.cu`.
-   Este es el punto que ninguna configuración del cliente arregla.
-
-### Por qué puede no funcionar
-
-- **Host ≠ SNI**: muchos CDN responden `421 Misdirected Request` o `403` y cierran.
-  Cloudflare, Fastly y Google han ido cerrando esta vía.
-- **Cobro por IP, no por nombre**: si `cubaeduca.cu` está zero-rated por un rango
-  de IPs concretas, el tráfico hacia el CDN (otra IP) se cobra. El SNI no engaña a
-  la facturación.
-- **Puerto**: el zero-rating suele estar atado a 80/443. El puerto 4443 de este
-  proyecto casi seguro no entra. En fronting usarías el 443 del CDN, no el tuyo.
-- **Inspección del Host**: el DPI puede leer `:authority` en HTTP/2 (las cabeceras
-  van comprimidas con HPACK, pero no cifradas) y ver nuestro dominio.
-- **TLS 1.3 sin ECH**: el SNI sigue en claro. Sin Encrypted Client Hello, el
-  operador ve el nombre del CDN, que es justo lo que queremos; pero si además
-  inspecciona el Host, ve la verdad.
-- **Listas blancas**: el operador puede permitir solo unos pocos dominios y sus
-  IPs exactas, con lo que el CDN elegido tampoco pasa.
-
-### Cómo se mediría (cuando se implemente)
-
-Mismo cliente, pero enviando una petición HTTP/2 real con `:authority` de nuestro
-dominio, `:method POST`, `content-type application/octet-stream` y los frames de
-la Fase 1 en el cuerpo. Se compara: (a) handshake ok, (b) respuesta del CDN
-(200/421/403), (c) saldo antes/después. Sin (c) la prueba no dice nada.
-
-## 8. Límites conocidos
-
-- Certificado autofirmado en memoria: cada arranque genera uno nuevo; no se
-  guarda en disco. No hay validación en el cliente por defecto (`-insecure`).
-- El servidor no multiplexa ni reintenta; una conexión por prueba.
-- 10 MB por prueba: cuidado con planes limitados.
-- El `len` del servidor puede llenar el buffer del kernel antes de que el cliente
-  termine de leer; la velocidad medida es la del cliente, que es la que importa.
-- Los logs van a stdout; no se guardan en disco.
-
-## 9. Estructura
-
-```
-cmd/dfserver/            servidor TLS de pruebas
-cmd/dfclient/            cliente de medición
-internal/tlsfront/       framing, configuración TLS, certificado autofirmado
-  frame.go               protocolo (tipo + longitud + cuerpo)
-  tlsconfig.go           ClientHello: SNI, ALPN, TLS 1.2
-  selfcert.go            certificado autofirmado
-  session.go             ping y transferencia
-  *_test.go              tests del framing y del ClientHello
-Makefile                 compilación cruzada + tests + sha256
-```
