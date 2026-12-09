@@ -1,5 +1,5 @@
 # Compilación cruzada de dfserver y dfclient (solo biblioteca estándar).
-VERSION ?= 0.1.0
+VERSION ?= 0.2.0
 DIST    := dist
 LDFLAGS := -s -w -X main.version=$(VERSION)
 BUILDFLAGS := -trimpath
