@@ -1,0 +1,7 @@
+dist/
+mirror/
+site-worker/
+*.test
+*.exe
+.DS_Store
+site-manifest.json
