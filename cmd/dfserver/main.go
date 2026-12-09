@@ -21,6 +21,7 @@ func main() {
 	certFile := flag.String("cert", "", "certificado PEM; si falta se genera uno autofirmado")
 	keyFile := flag.String("key", "", "clave PEM del certificado")
 	idle := flag.Duration("idle", 120*time.Second, "espera máxima entre peticiones de una conexión")
+	hsTimeout := flag.Duration("handshake", 30*time.Second, "tiempo máximo del handshake TLS")
 	showVersion := flag.Bool("version", false, "muestra la versión y sale")
 	flag.Parse()
 
@@ -66,21 +67,27 @@ func main() {
 			}
 			continue
 		}
-		go handle(conn, *idle)
+		go handle(conn, *idle, *hsTimeout)
 	}
 }
 
-func handle(raw net.Conn, idle time.Duration) {
+func handle(raw net.Conn, idle, hsTimeout time.Duration) {
 	defer raw.Close()
 	tconn, ok := raw.(*tls.Conn)
 	if !ok {
 		return
 	}
-	if err := tconn.SetDeadline(time.Now().Add(idle)); err != nil {
+	// The handshake has its own deadline. It is removed after the handshake
+	// so that a slow transfer is not cut by it.
+	if err := tconn.SetDeadline(time.Now().Add(hsTimeout)); err != nil {
 		log.Printf("deadline: %v", err)
 	}
 	if err := tconn.Handshake(); err != nil {
 		log.Printf("handshake fallido desde %s: %v", hostOnly(raw.RemoteAddr()), err)
+		return
+	}
+	if err := tconn.SetDeadline(time.Time{}); err != nil {
+		log.Printf("deadline: %v", err)
 		return
 	}
 	st := tconn.ConnectionState()
@@ -122,17 +129,26 @@ func handle(raw net.Conn, idle time.Duration) {
 		}
 		switch typ {
 		case tlsfront.TypePing:
+			if err := writeDeadline(tconn, idle, ip); err != nil {
+				return
+			}
 			if err := tlsfront.WriteFrame(tconn, tlsfront.TypePong, body); err != nil {
 				log.Printf("conn ip=%s pong: %v", ip, err)
 				return
 			}
 		case tlsfront.TypeEcho:
+			if err := writeDeadline(tconn, idle, ip); err != nil {
+				return
+			}
 			if err := tlsfront.WriteFrame(tconn, tlsfront.TypeEcho, body); err != nil {
 				log.Printf("conn ip=%s echo: %v", ip, err)
 				return
 			}
 		case tlsfront.TypeHost:
 			log.Printf("conn ip=%s host=%q", ip, string(body))
+			if err := writeDeadline(tconn, idle, ip); err != nil {
+				return
+			}
 			if err := tlsfront.WriteFrame(tconn, tlsfront.TypeHost, body); err != nil {
 				log.Printf("conn ip=%s host: %v", ip, err)
 				return
@@ -148,32 +164,44 @@ func handle(raw net.Conn, idle time.Duration) {
 				count = tlsfront.MaxLenRequest
 			}
 			start := time.Now()
+			if err := writeDeadline(tconn, idle, ip); err != nil {
+				return
+			}
 			if err := tlsfront.WriteHeader(tconn, tlsfront.TypeData, count); err != nil {
 				log.Printf("conn ip=%s len cabecera: %v", ip, err)
 				return
 			}
-			if err := tconn.SetWriteDeadline(time.Now().Add(5 * time.Minute)); err != nil {
-				log.Printf("conn ip=%s deadline: %v", ip, err)
-				return
-			}
+			// 32 KiB blocks. The write deadline is renewed for each block, so
+			// a slow line is not cut off while it still moves bytes.
 			var sent uint32
 			for sent < count {
 				chunk := pad
 				if rest := count - sent; uint32(len(chunk)) > rest {
 					chunk = chunk[:rest]
 				}
+				if err := writeDeadline(tconn, idle, ip); err != nil {
+					return
+				}
 				if _, err := tconn.Write(chunk); err != nil {
-					log.Printf("conn ip=%s len escritura: %v", ip, err)
+					log.Printf("conn ip=%s len escritura: %v (enviados %d de %d)", ip, err, sent, count)
 					return
 				}
 				sent += uint32(len(chunk))
 			}
-			log.Printf("conn ip=%s len=%d enviado en %s", ip, count, time.Since(start).Round(time.Millisecond))
+			log.Printf("conn ip=%s len=%d enviado en %s (sigue abierta)", ip, count, time.Since(start).Round(time.Millisecond))
 		default:
 			log.Printf("conn ip=%s tipo desconocido %d", ip, typ)
 			return
 		}
 	}
+}
+
+func writeDeadline(c *tls.Conn, d time.Duration, ip string) error {
+	if err := c.SetWriteDeadline(time.Now().Add(d)); err != nil {
+		log.Printf("conn ip=%s deadline: %v", ip, err)
+		return err
+	}
+	return nil
 }
 
 func hostOnly(a net.Addr) string {
